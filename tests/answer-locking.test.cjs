@@ -74,3 +74,20 @@ new Function('state', 'submitted', 'fieldset', 'button', 'choices', 'controls', 
 assert.equal(fieldset.disabled, true, 'Back/reload restores the submitted lock');
 assert.equal(button.disabled, true);
 console.log('Passed: initial/review submissions, correct/incorrect combinations, wrong Yes/No answers, resubmission guards, and history restoration.');
+
+// Probability questions show feedback on selection and have Continue, not Submit.
+// Neither right nor wrong feedback should disable their answer choices.
+const probabilityStart = source.indexOf('function renderOtherCardProbability(');
+const feedbackBody = between('  function feedback(answer) {', "  for (const option of ['Not likely'", probabilityStart);
+const feedbackSource = 'function feedback(answer) {' + feedbackBody + '; return feedback;';
+for (const correct of [false, true]) {
+  const fieldset = {disabled: false}, status = {dataset: {}}, proceed = {};
+  const document = {querySelector: key => key === '#continue' ? proceed : {append() {}}};
+  const feedback = new Function('assessFollowup', 'state', 'status', 'fieldset', 'document', 'hasSpecificCardHint', 'fitFollowupText', feedbackSource)(
+    () => ({correct, message: 'Feedback'}), {}, status, fieldset, document, () => false, () => {});
+  feedback('Quite likely');
+  assert.equal(fieldset.disabled, false, 'Continue-only questions stay editable for correct and incorrect answers');
+  assert.equal(proceed.disabled, false);
+  assert.equal(proceed.hidden, false);
+}
+console.log('Passed: probability choices remain editable after either right or wrong feedback.');

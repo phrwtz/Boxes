@@ -611,7 +611,7 @@ function renderOtherCardProbability(state) {
   function feedback(answer) {
     const result = assessFollowup(state,'other-card',answer);
     status.textContent = result.message;status.dataset.correct = String(result.correct);
-    fieldset.disabled = result.correct;
+    fieldset.disabled = false;
     const proceed = document.querySelector('#continue');proceed.hidden = false;proceed.disabled = false;
     proceed.textContent = hasSpecificCardHint(state) ? 'What does all this have to do with Mary and Eleanor?' : 'Continue';
     document.querySelector('.lesson-copy').append(proceed);
@@ -928,11 +928,8 @@ function renderCombinationFeedback(state) {
     function display(value) {
       const result = assessFollowup(history.state, key, value);
       status.textContent = result.message;status.dataset.correct = String(result.correct);
-      fieldset.disabled = probability ? result.correct : true;
+      fieldset.disabled = !probability;
       button.disabled = true;
-      if (probability && !result.correct) {
-        for (const input of fieldset.querySelectorAll('input')) input.checked = false;
-      }
       button.textContent = probability && !result.correct ? 'Submit' : 'Submitted';
       return result;
     }
