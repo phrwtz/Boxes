@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two Children · Bayesian Boxes</title>
+  <link rel="stylesheet" href="style.css?v=61">
+  <script src="app.js?v=61" defer></script>
+</head>
+<body>
+<div id="viewport-stage">
+  <header><span class="chapter">An intuition experiment</span></header>
+  <main id="experiment" aria-label="Two questions about probability">
+    <section class="questions" aria-label="Your predictions">
+      <form autocomplete="off" data-person="Eleanor">
+        <div class="question-content"><span class="eyebrow">MEET ELEANOR</span><h1>How likely is it that Eleanor’s other child is a boy?</h1>
+          <fieldset><legend class="sr-only">Choose your answer for Eleanor</legend>
+            <label><input type="radio" name="eleanor" value="not-likely"> <span>Not likely</span></label>
+            <label><input type="radio" name="eleanor" value="about-half"> <span>About half</span></label>
+            <label><input type="radio" name="eleanor" value="quite-likely"> <span>Quite likely</span></label>
+          </fieldset><div class="actions"><button disabled>Submit</button><span class="status" role="status"></span></div>
+        </div>
+      </form>
+      <form autocomplete="off" data-person="Mary">
+        <div class="question-content"><span class="eyebrow">MEET MARY</span><h2>How likely is it that Mary’s other child is a boy?</h2>
+          <fieldset><legend class="sr-only">Choose your answer for Mary</legend>
+            <label><input type="radio" name="mary" value="not-likely"> <span>Not likely</span></label>
+            <label><input type="radio" name="mary" value="about-half"> <span>About half</span></label>
+            <label><input type="radio" name="mary" value="quite-likely"> <span>Quite likely</span></label>
+          </fieldset><div class="actions"><button disabled>Submit</button><span class="status" role="status"></span></div>
+        </div>
+      </form>
+    </section>
+    <section id="family-summary" hidden aria-label="How the four family combinations arise"><div class="family-explanation-copy">
+      <p tabindex="-1">Of all the women in the world who have two children, excluding twins, half had a boy first. The other half had a girl first. Of the women who had a boy first, half had another boy and the other half had a girl. Same for those who had a girl first.</p>
+      <p>Eleanor’s daughter could be her youngest or her oldest; all we know is that she doesn’t have two boys. That leaves three possibilities: girl first, girl second; girl first, boy second; or boy first, girl second. It’s two thirds likely that her other child is a boy.</p>
+      <p>Mary’s youngest is a girl. That leaves just two possibilities: girl first, girl second; or boy first, girl second. It’s equally likely that her other child is a boy or a girl.</p>
+    </div></section>
+    <section class="graphics" aria-label="Eleanor and Mary introduce themselves">
+      <figure class="scene eleanor"><blockquote>My name is Eleanor. I have two children. My daughter Cathy is a doctor.</blockquote><div class="portrait" id="eleanor-portrait"></div></figure>
+      <figure class="scene mary"><blockquote>My name is Mary. I have two children. Laurie, my youngest, is in middle school.</blockquote><div class="portrait" id="mary-portrait"></div></figure>
+    </section>
+  </main>
+  <main id="results" class="completion" hidden aria-label="Your predictions and four empty boxes">
+    <section class="prediction-summary"><div class="lesson-copy"><div id="lesson-text" tabindex="-1"><p id="answer-summary"></p><p>Before we check on those answers, here’s another situation that might help you think about Eleanor and Mary and their families.</p><p>Here are four identical boxes, each of which can hold two cards.</p></div><button id="continue" type="button">Continue</button></div></section>
+    <section class="graphics boxes-graphics" aria-label="Four identical open, empty boxes, each with a left compartment for an ace and a right compartment for a two"></section>
+  </main>
+  <footer>Start with your intuition. We’ll explore the reasoning together.</footer>
+</div>
+</body>
+</html>
