@@ -617,6 +617,12 @@ function renderOtherCardProbability(state) {
     proceed.textContent = specific ? 'What does all this have to do with Mary and Eleanor?' : 'Continue';
     document.querySelector('.lesson-copy').append(proceed);
   }
+  if (submitted) {
+    text.classList.add('probability-feedback-screen');
+    document.querySelector('.lesson-copy').append(controls);
+    showContinue();fitFollowupText();text.focus();return;
+  }
+  text.classList.remove('probability-feedback-screen');
   function feedback(answer) {
     const result = assessFollowup(state,'other-card',answer);
     status.textContent = result.message;status.dataset.correct = String(result.correct);

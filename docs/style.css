@@ -150,3 +150,5 @@ html,body{width:100%;height:100%;overflow:hidden}
 #viewport-stage .review-screen .eyebrow{display:none}
 
 fieldset:disabled label,fieldset:disabled input{cursor:default}
+
+.lesson-copy:has(.followup-controls) #lesson-text.probability-feedback-screen{font-family:Georgia,'Times New Roman',serif;font-size:var(--preceding-lesson-size,22px);line-height:1.3}

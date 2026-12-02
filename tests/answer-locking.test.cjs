@@ -78,7 +78,7 @@ console.log('Passed: initial/review submissions, correct/incorrect combinations,
 
 // Exercise the probability renderer through selection, submission, and restoration.
 class Element {
-  constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.dataset = {}; this.attributes = {}; this.disabled = false; this.checked = false; this.style = {setProperty() {}}; this.classList = {remove() {}}; }
+  constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.dataset = {}; this.attributes = {}; this.disabled = false; this.checked = false; this.style = {setProperty() {}}; this.classList = {remove() {}, add() {}}; }
   append(...items) { for (const item of items) { item.remove(); item.parent = this; this.children.push(item); } }
   remove() { if (this.parent) { this.parent.children = this.parent.children.filter(x => x !== this); this.parent = null; } }
   replaceChildren(...items) { for (const child of this.children) child.parent = null; this.children = []; this.append(...items); }
@@ -114,17 +114,20 @@ for (const finalAnswer of ['Not likely', 'About half', 'Quite likely']) {
   assert.equal(world.assessments(), 0, 'choosing or changing an answer must not reveal feedback');
   assert.equal(world.text.children[0].textContent, 'The question');
   assert.equal(world.proceed.hidden, true);
-  world.submit().listeners.click();
+  const originalSubmit = world.submit();
+  originalSubmit.listeners.click();
   assert.equal(world.history.state.probabilityAnswer, finalAnswer);
   assert.equal(world.history.state.probabilitySubmitted, true);
-  assert.equal(world.fieldset().disabled, true);
-  assert.equal(world.submit().disabled, true);
+  assert.equal(world.fieldset(), undefined, 'feedback screen removes answer choices');
+  assert.equal(world.submit(), undefined, 'feedback screen removes Submit');
   assert.equal(world.text.children[0].textContent, 'Feedback: ' + finalAnswer);
   assert.equal(world.proceed.hidden, false);
-  const assessed = world.assessments(); world.submit().listeners.click();
+  const assessed = world.assessments(); originalSubmit.listeners.click();
   assert.equal(world.assessments(), assessed, 'resubmission must have no effect');
   world.render(world.history.state);
-  assert.equal(world.fieldset().disabled, true, 'restored submissions remain locked');
+  assert.equal(world.fieldset(), undefined, 'restored feedback does not bring back answer choices');
+  assert.equal(world.submit(), undefined);
+  assert.equal(world.copy.all().filter(el=>el.tag==='button').length,1,'only Continue remains');
 }
 const namedCard = probabilityWorld(true);
 assert.equal(namedCard.submit(), undefined, 'the exact-card question still uses immediate feedback');
