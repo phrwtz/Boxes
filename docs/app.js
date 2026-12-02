@@ -217,7 +217,7 @@ document.querySelector('#continue').addEventListener('click', () => {
   if (state.screen !== 'boxes') return;
   if (state.phase === 9 && state.probabilityVisible && state.probabilityAnswer) {
     if (state.trial === 'specific-card') startReviewQuestions(state);
-    else startSpecificCardTrial(state);
+    else if (state.probabilitySubmitted) startSpecificCardTrial(state);
     return;
   }
   if (state.phase === 9) {
@@ -227,7 +227,7 @@ document.querySelector('#continue').addEventListener('click', () => {
       preparePopAudio();
       eliminateImpossibleCombination(state, animationRevision);
     } else {
-      const next = {...state, keptPossibleConfirmed: true, probabilityVisible: true};
+      const next = {...state, keptPossibleConfirmed: true, probabilityVisible: true, probabilityChoice:null, probabilityAnswer:null, probabilitySubmitted:false};
       history.pushState(next, '', '#other-card-probability');
       renderOtherCardProbability(next);
     }
@@ -440,7 +440,7 @@ function startSpecificCardTrial(state) {
   copy.insertBefore(document.querySelector('#continue'), document.querySelector('#box-answer-controls'));
   const next = {...state, phase:7, trial:'specific-card',closed:true,mixed:false,selectedBox:null,
     boxCombinations:[],choiceConfirmed:false,combinationSubmitted:false,specificCard:null,
-    probabilityVisible:false,probabilityAnswer:null,impossibleEliminated:false,
+    probabilityVisible:false,probabilityAnswer:null,probabilityChoice:null,probabilitySubmitted:false,impossibleEliminated:false,
     correctSelectionElimination:false,selectionDescribed:false,keptPossibleConfirmed:false,followupAnswers:{}};
   history.pushState(next,'','#specific-card-trial');renderHundred(next);
 }
@@ -595,39 +595,66 @@ function otherCardProbabilityText(state) {
   return `There are 75 boxes remaining. ${combinations} Your box contains at least one ${hint} card. How likely is it that the other card is ${other}?`;
 }
 function renderOtherCardProbability(state) {
+  const specific = hasSpecificCardHint(state);
+  const submitted = !specific && !!state.probabilitySubmitted;
   const precedingSize = includesImpossibleCombination(state) || unselectedPossibleCombinations(state).length ? 22 : 26;
   document.querySelector('.lesson-copy').style.setProperty('--preceding-lesson-size', `${precedingSize}px`);
   ++animationRevision;
   document.querySelector('#box-answer-controls')?.remove();
-  document.querySelector('#continue').hidden = true;
+  const proceed = document.querySelector('#continue');proceed.hidden = true;
   const text = document.querySelector('#lesson-text');
-  text.classList.remove('all-combinations-response');
-  text.replaceChildren();
-  const paragraph = document.createElement('p');paragraph.textContent = otherCardProbabilityText(state);text.append(paragraph);
+  text.classList.remove('all-combinations-response');text.replaceChildren();
+  const paragraph = document.createElement('p');
+  paragraph.textContent = submitted ? assessFollowup(state,'other-card',state.probabilityAnswer).message : otherCardProbabilityText(state);
+  text.append(paragraph);
   const controls = document.createElement('div');controls.id = 'box-answer-controls';controls.className = 'followup-controls';
-  controls.innerHTML = '<fieldset><legend class="sr-only">Likelihood of the other card’s color</legend></fieldset><p class="answer-feedback" role="status"></p>';
-  const fieldset = controls.querySelector('fieldset');
-  const status = controls.querySelector('[role="status"]');
+  const fieldset = document.createElement('fieldset');fieldset.disabled = submitted;
+  const legend = document.createElement('legend');legend.className = 'sr-only';legend.textContent = 'Likelihood of the other card’s color';fieldset.append(legend);
+  const status = document.createElement('p');status.className = 'answer-feedback';status.setAttribute('role','status');
+  let submitButton;
+  function showContinue() {
+    proceed.hidden = false;proceed.disabled = false;
+    proceed.textContent = specific ? 'What does all this have to do with Mary and Eleanor?' : 'Continue';
+    document.querySelector('.lesson-copy').append(proceed);
+  }
   function feedback(answer) {
     const result = assessFollowup(state,'other-card',answer);
     status.textContent = result.message;status.dataset.correct = String(result.correct);
-    fieldset.disabled = false;
-    const proceed = document.querySelector('#continue');proceed.hidden = false;proceed.disabled = false;
-    proceed.textContent = hasSpecificCardHint(state) ? 'What does all this have to do with Mary and Eleanor?' : 'Continue';
-    document.querySelector('.lesson-copy').append(proceed);
-    fitFollowupText();
+    showContinue();fitFollowupText();
   }
   for (const option of ['Not likely','About half','Quite likely']) {
     const label = document.createElement('label');
     const input = document.createElement('input');input.type = 'radio';input.name = 'other-card-probability';input.value = option;
-    input.checked = state.probabilityAnswer === option;
+    input.checked = (specific || submitted ? state.probabilityAnswer : state.probabilityChoice) === option;
     const caption = document.createElement('span');caption.textContent = option;label.append(input,caption);fieldset.append(label);
     input.addEventListener('change',()=>{
-      history.replaceState({...history.state,probabilityAnswer:option},'');feedback(option);
+      if (fieldset.disabled) return;
+      if (specific) {
+        history.replaceState({...history.state,probabilityAnswer:option},'');feedback(option);
+      } else {
+        history.replaceState({...history.state,probabilityChoice:option},'');
+        submitButton.disabled = false;
+      }
     });
   }
-  document.querySelector('.lesson-copy').append(controls);
-  if (state.probabilityAnswer) feedback(state.probabilityAnswer);
+  controls.append(fieldset);
+  if (!specific) {
+    const actions = document.createElement('div');actions.className = 'actions';
+    submitButton = document.createElement('button');submitButton.type = 'button';
+    submitButton.textContent = submitted ? 'Submitted' : 'Submit';
+    submitButton.disabled = submitted || !state.probabilityChoice;
+    submitButton.addEventListener('click',()=>{
+      if (fieldset.disabled) return;
+      const chosen = fieldset.querySelector('input:checked');if (!chosen) return;
+      fieldset.disabled = true;submitButton.disabled = true;
+      const next = {...history.state,probabilityAnswer:chosen.value,probabilitySubmitted:true};
+      history.replaceState(next,'');renderOtherCardProbability(next);
+    });
+    actions.append(submitButton);controls.append(actions);
+  }
+  controls.append(status);document.querySelector('.lesson-copy').append(controls);
+  if (specific && state.probabilityAnswer) feedback(state.probabilityAnswer);
+  else if (submitted) showContinue();
   fitFollowupText();text.focus();
 }
 function unselectedPossibleCombinations(state) {

@@ -75,19 +75,61 @@ assert.equal(fieldset.disabled, true, 'Back/reload restores the submitted lock')
 assert.equal(button.disabled, true);
 console.log('Passed: initial/review submissions, correct/incorrect combinations, wrong Yes/No answers, resubmission guards, and history restoration.');
 
-// Probability questions show feedback on selection and have Continue, not Submit.
-// Neither right nor wrong feedback should disable their answer choices.
-const probabilityStart = source.indexOf('function renderOtherCardProbability(');
-const feedbackBody = between('  function feedback(answer) {', "  for (const option of ['Not likely'", probabilityStart);
-const feedbackSource = 'function feedback(answer) {' + feedbackBody + '; return feedback;';
-for (const correct of [false, true]) {
-  const fieldset = {disabled: false}, status = {dataset: {}}, proceed = {};
-  const document = {querySelector: key => key === '#continue' ? proceed : {append() {}}};
-  const feedback = new Function('assessFollowup', 'state', 'status', 'fieldset', 'document', 'hasSpecificCardHint', 'fitFollowupText', feedbackSource)(
-    () => ({correct, message: 'Feedback'}), {}, status, fieldset, document, () => false, () => {});
-  feedback('Quite likely');
-  assert.equal(fieldset.disabled, false, 'Continue-only questions stay editable for correct and incorrect answers');
-  assert.equal(proceed.disabled, false);
-  assert.equal(proceed.hidden, false);
+
+// Exercise the probability renderer through selection, submission, and restoration.
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.dataset = {}; this.attributes = {}; this.disabled = false; this.checked = false; this.style = {setProperty() {}}; this.classList = {remove() {}}; }
+  append(...items) { for (const item of items) { item.remove(); item.parent = this; this.children.push(item); } }
+  remove() { if (this.parent) { this.parent.children = this.parent.children.filter(x => x !== this); this.parent = null; } }
+  replaceChildren(...items) { for (const child of this.children) child.parent = null; this.children = []; this.append(...items); }
+  setAttribute(key, value) { this.attributes[key] = value; }
+  addEventListener(event, fn) { this.listeners[event] = fn; }
+  focus() {}
+  all() { return this.children.flatMap(child => [child, ...child.all()]); }
+  querySelector(selector) { return this.all().find(child => selector.startsWith('#') ? child.id === selector.slice(1) : selector === 'input:checked' ? child.tag === 'input' && child.checked : child.tag === selector); }
 }
-console.log('Passed: probability choices remain editable after either right or wrong feedback.');
+const probabilitySource = source.slice(source.indexOf('function renderOtherCardProbability('), source.indexOf('function unselectedPossibleCombinations('));
+function probabilityWorld(specific, state = {}) {
+  const copy = new Element('div'), text = new Element('div'), proceed = new Element('button');
+  copy.append(text, proceed);
+  const document = {createElement: tag => new Element(tag), querySelector: selector => selector === '.lesson-copy' ? copy : selector === '#lesson-text' ? text : selector === '#continue' ? proceed : copy.querySelector(selector)};
+  const history = historyFor(state); let assessments = 0;
+  const render = new Function('document', 'history', 'includesImpossibleCombination', 'unselectedPossibleCombinations', 'hasSpecificCardHint', 'animationRevision', 'assessFollowup', 'otherCardProbabilityText', 'fitFollowupText', probabilitySource + ';return renderOtherCardProbability;')(
+    document, history, () => false, () => [], () => specific, 0,
+    (_, key, answer) => { assessments++; return {correct: answer === 'Quite likely', message: 'Feedback: ' + answer}; },
+    () => 'The question', () => {});
+  render(state);
+  return {copy, text, proceed, history, render, assessments: () => assessments,
+    fieldset: () => copy.querySelector('fieldset'), submit: () => copy.querySelector('#box-answer-controls').querySelector('button'),
+    choose(answer) { const inputs = this.fieldset().all().filter(el => el.tag === 'input'); for (const input of inputs) input.checked = input.value === answer; inputs.find(input => input.value === answer).listeners.change(); }};
+}
+for (const finalAnswer of ['Not likely', 'About half', 'Quite likely']) {
+  const world = probabilityWorld(false);
+  assert(world.fieldset().all().filter(el => el.tag === 'input').every(input => !input.checked));
+  assert.equal(world.submit().disabled, true);
+  assert.equal(world.proceed.hidden, true);
+  world.choose('Quite likely'); world.choose('Not likely'); world.choose(finalAnswer);
+  assert.equal(world.fieldset().disabled, false);
+  assert.equal(world.submit().disabled, false);
+  assert.equal(world.assessments(), 0, 'choosing or changing an answer must not reveal feedback');
+  assert.equal(world.text.children[0].textContent, 'The question');
+  assert.equal(world.proceed.hidden, true);
+  world.submit().listeners.click();
+  assert.equal(world.history.state.probabilityAnswer, finalAnswer);
+  assert.equal(world.history.state.probabilitySubmitted, true);
+  assert.equal(world.fieldset().disabled, true);
+  assert.equal(world.submit().disabled, true);
+  assert.equal(world.text.children[0].textContent, 'Feedback: ' + finalAnswer);
+  assert.equal(world.proceed.hidden, false);
+  const assessed = world.assessments(); world.submit().listeners.click();
+  assert.equal(world.assessments(), assessed, 'resubmission must have no effect');
+  world.render(world.history.state);
+  assert.equal(world.fieldset().disabled, true, 'restored submissions remain locked');
+}
+const namedCard = probabilityWorld(true);
+assert.equal(namedCard.submit(), undefined, 'the exact-card question still uses immediate feedback');
+for (const answer of ['Quite likely', 'Not likely', 'About half']) {
+  namedCard.choose(answer); assert.equal(namedCard.fieldset().disabled, false);
+}
+assert.equal(namedCard.assessments(), 3);
+console.log('Passed: color probability requires Submit, allows changes without feedback beforehand, locks afterward, restores correctly, and leaves named-card behavior unchanged.');
