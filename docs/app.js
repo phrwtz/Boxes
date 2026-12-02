@@ -46,12 +46,12 @@ function showScreen(state) {
   for (const name of Object.keys(answers)) delete answers[name];
   for (const form of forms) {
     const answer = (review ? state.reviewAnswers : state.answers)?.[form.dataset.person];
-    const submitted = results || (review && !!answer);
+    const submitted = results || (review && !!answer) || !!answer?.submitted;
     for (const input of form.querySelectorAll('input')) input.checked = input.value === answer?.value;
     form.querySelector('fieldset').disabled = submitted;
     form.querySelector('button').textContent = submitted ? 'Submitted' : 'Submit';
     form.querySelector('button').disabled = submitted || !answer;
-    form.querySelector('.status').textContent = review && answer ? reviewAnswerFeedback(form.dataset.person,answer.value) : results ? 'Answer recorded' : '';
+    form.querySelector('.status').textContent = review && answer ? reviewAnswerFeedback(form.dataset.person,answer.value) : submitted ? 'Answer recorded' : '';
     if (submitted && answer) answers[form.dataset.person] = answer;
   }
   document.querySelector('#experiment').hidden = results;
@@ -97,18 +97,24 @@ function resetOpeningAnswers() {
   }
   history.replaceState({...history.state,answers:{}}, '');
 }
-window.addEventListener('pageshow', resetOpeningAnswers);
+window.addEventListener('pageshow', event => {
+  if (event.persisted && history.state?.bayesianBoxes) showScreen(history.state);
+  else resetOpeningAnswers();
+});
 history.replaceState(initialScreen, '');
 window.addEventListener('popstate', event => {
   if (event.state?.bayesianBoxes) showScreen(event.state);
 });
 for (const form of forms) {
-  form.addEventListener('change', () => { form.querySelector('button').disabled = !form.querySelector('input:checked'); });
+  form.addEventListener('change', () => {
+    if (form.querySelector('fieldset').disabled) return;
+    form.querySelector('button').disabled = !form.querySelector('input:checked');
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const selected = form.querySelector('input:checked');
-    if (!selected || answers[form.dataset.person]) return;
-    answers[form.dataset.person] = { value: selected.value, label: selected.nextElementSibling.textContent };
+    if (!selected || form.querySelector('fieldset').disabled || answers[form.dataset.person]) return;
+    answers[form.dataset.person] = { value: selected.value, label: selected.nextElementSibling.textContent, submitted: true };
     form.querySelector('fieldset').disabled = true;
     form.querySelector('button').disabled = true;
     form.querySelector('button').textContent = 'Submitted';
@@ -117,6 +123,7 @@ for (const form of forms) {
       history.replaceState(next,'');showScreen(next);return;
     }
     form.querySelector('.status').textContent = 'Answer recorded';
+    history.replaceState({...history.state,answers:structuredClone(answers)}, '');
     if (Object.keys(answers).length === 2) {
       const snapshot = structuredClone(answers);
       history.replaceState({bayesianBoxes: true, screen: 'questions', answers: snapshot}, '');
@@ -777,6 +784,7 @@ function renderCombinationQuestion(state, submitted) {
   }
   document.querySelector('.lesson-copy').append(controls);
   const button = controls.querySelector('button');
+  submitted = submitted || !!state.combinationSubmitted;
   fieldset.disabled = submitted;
   button.disabled = submitted || choices.length === 0;
   if (submitted) {button.textContent = 'Submitted';controls.querySelector('[role="status"]').textContent = 'Answer recorded';}
@@ -795,16 +803,20 @@ function renderCombinationQuestion(state, submitted) {
     });
     actions.append(proceed);
   }
-  if (state.choiceConfirmed && !submitted) confirmCorrectSelection(state);
+  if (state.choiceConfirmed) confirmCorrectSelection(state);
 
   controls.addEventListener('change', () => {
+    if (fieldset.disabled) return;
     const selected = [...controls.querySelectorAll('input:checked')].map(input => input.value);
     history.replaceState({...history.state, clueColor: color, boxCombinations: selected}, '');
     button.disabled = selected.length === 0;
   });
   button.addEventListener('click', () => {
+    if (fieldset.disabled) return;
     const selected = [...controls.querySelectorAll('input:checked')].map(input => input.value);
     if (!selected.length) return;
+    fieldset.disabled = true;button.disabled = true;button.textContent = 'Submitted';
+    history.replaceState({...history.state,boxCombinations:selected,combinationSubmitted:true}, '');
     const origin = graphics.querySelector('.empty-box').getBoundingClientRect();
     preparePopAudio();
     const next = {...history.state, phase:9, clueColor:color, boxCombinations:selected, followupAnswers:{}};
@@ -916,14 +928,16 @@ function renderCombinationFeedback(state) {
     function display(value) {
       const result = assessFollowup(history.state, key, value);
       status.textContent = result.message;status.dataset.correct = String(result.correct);
-      fieldset.disabled = result.correct;button.disabled = result.correct;
-      if (!result.correct) {
+      fieldset.disabled = probability ? result.correct : true;
+      button.disabled = true;
+      if (probability && !result.correct) {
         for (const input of fieldset.querySelectorAll('input')) input.checked = false;
       }
-      button.textContent = result.correct ? 'Submitted' : 'Submit';
+      button.textContent = probability && !result.correct ? 'Submit' : 'Submitted';
       return result;
     }
     function submit() {
+      if (fieldset.disabled) return;
       const chosen = fieldset.querySelector('input:checked');if (!chosen) return;
       history.replaceState({...history.state,followupAnswers:{...history.state.followupAnswers,[key]:chosen.value}},'');
       display(chosen.value);
@@ -931,6 +945,7 @@ function renderCombinationFeedback(state) {
       fitFollowupText();
     }
     fieldset.addEventListener('change',()=>{
+      if (fieldset.disabled) return;
       if (probability) submit();
       else button.disabled = !fieldset.querySelector('input:checked');
     });

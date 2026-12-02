@@ -22,6 +22,6 @@ Edit the files in `docs/` to update the published activity. All asset paths are 
 
 In **Settings → Pages**, choose **Deploy from a branch**, then select **main** and **/docs** and click **Save**. GitHub publishes the contents of `docs/`; `.nojekyll` keeps the site as plain static files. Subsequent pushes to `main` update the site automatically.
 
-For local changes, run `node --check docs/app.js` to check JavaScript syntax, then open `docs/index.html` to review the activity.
+For local changes, run `node --check docs/app.js` to check JavaScript syntax, then open `docs/index.html` to review the activity. Run `node tests/answer-locking.test.cjs` to verify that submitted answers stay locked.
 
 The activity uses an idealized model in which the two colors and the two child genders are equally likely and independent. It is intended to demonstrate conditional probability.
