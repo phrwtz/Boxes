@@ -1,6 +1,6 @@
 # Boxes
 
-An interactive introduction to conditional probability. The activity compares two family questions with experiments involving covered boxes, aces, and twos.
+An interactive introduction to conditional probability. The activity compares two family questions with experiments involving covered boxes and birth announcement cards.
 
 ## View the activity
 
@@ -24,4 +24,4 @@ In **Settings → Pages**, choose **Deploy from a branch**, then select **main**
 
 For local changes, run `node --check docs/app.js` to check JavaScript syntax, then open `docs/index.html` to review the activity. Run `node tests/answer-locking.test.cjs` to verify that submitted answers stay locked.
 
-The activity uses an idealized model in which the two colors and the two child genders are equally likely and independent. It is intended to demonstrate conditional probability.
+The activity uses an idealized model in which boys and girls are equally likely and independent. It is intended to demonstrate conditional probability.

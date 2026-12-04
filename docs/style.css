@@ -94,7 +94,7 @@ html,body{width:100%;height:100%;overflow:hidden}
 .combination-choice .playing-card.spades{color:#2061b4}
 .combination-choice .card-corner{font-size:9px}
 .combination-choice .card-pips{font-size:20px}
-#box-answer-controls:has(.combination-options){margin-top:12px}
+#box-answer-controls:has(.combination-options){margin-top:37px}
 .lesson-copy:has(.combination-options) #lesson-text{font-size:22px;line-height:1.3}
 .lesson-copy:has(.combination-options) #lesson-text p{margin-bottom:14px}
 .combination-choice .box-photo{max-width:120px}
@@ -152,3 +152,53 @@ html,body{width:100%;height:100%;overflow:hidden}
 fieldset:disabled label,fieldset:disabled input{cursor:default}
 
 .lesson-copy:has(.followup-controls) #lesson-text.probability-feedback-screen{font-family:Georgia,'Times New Roman',serif;font-size:var(--preceding-lesson-size,22px);line-height:1.3}
+
+/* Approved announcement sheet: each viewport displays one of its two cards. */
+#viewport-stage .boxes-graphics.birth-introduction{display:block;padding:0}
+.birth-introduction>.empty-box{position:absolute;left:10%;top:48%;width:80%}
+.announcement-pair{position:absolute;top:5%;left:17%;width:66%;display:flex;gap:5%;justify-content:center}
+.birth-card{width:47.5%;aspect-ratio:728 / 1018;background-image:url('birth-announcements.png');background-size:206.04% 103.14%;background-repeat:no-repeat;border-radius:3px;box-shadow:0 3px 8px #183b4026}
+.boy-announcement{background-position:1.82% 48%}
+.girl-announcement{background-position:98.43% 48%}
+.prediction-summary:has(~ .birth-introduction) #lesson-text{font-size:24px;line-height:1.35}
+
+/* Birth order stays left to right, and combinations stay in reading order. */
+:is(.birth-combinations,.hundred-births) .compartment-announcement{position:absolute;top:25%;width:27%;height:43%;aspect-ratio:auto;z-index:2;transform-origin:center;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%)}
+:is(.birth-combinations,.hundred-births) .first-birth{left:18%}
+:is(.birth-combinations,.hundred-births) .second-birth{left:55%}
+:is(.birth-combinations,.hundred-births) .birth-flying{z-index:10;clip-path:none}
+.prediction-summary:has(~ .birth-combinations) #lesson-text{font-size:24px;line-height:1.35}
+
+.hundred-births .birth-compartment-color{background-image:none;top:23%;width:32%;height:47%;border-radius:3px;box-shadow:inset 0 1px 2px #0003}
+.hundred-births .birth-compartment-color.first-birth{left:15%}
+.hundred-births .birth-compartment-color.second-birth{left:53%}
+.hundred-births .birth-compartment-color.boy-announcement{background-color:#8cc9ef}
+.hundred-births .birth-compartment-color.girl-announcement{background-color:#f4acc7}
+
+.birth-colors .compartment-color{top:23%;width:32%;height:47%;border:0;border-radius:3px;box-shadow:inset 0 1px 2px #0003}
+.birth-colors .compartment-color.ace-card{left:15%}
+.birth-colors .compartment-color.two-card{left:53%}
+.birth-colors .compartment-color.spades{background:#8cc9ef}
+.birth-colors .compartment-color.hearts{background:#f4acc7}
+
+/* All remaining box views use the same birth announcement colors. */
+.compartment-color.spades{background:#8cc9ef}
+.compartment-color.hearts{background:#f4acc7}
+
+/* Keep the completed 100-box explanation and its button together. */
+.prediction-summary:has(~ .hundred-births) #lesson-text{font-size:22px;line-height:1.3}
+.prediction-summary:has(~ .hundred-births) #lesson-text p{margin-bottom:16px}
+
+#final-explanation-continue{margin-top:24px}
+#probability-summary{min-width:0;min-height:0;display:flex;align-items:center;padding:28px}
+#probability-summary p{font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.4;margin:0;outline:none}
+#probability-summary p+p{margin-top:20px}
+#viewport-stage #final-boxes{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));padding:0;gap:0}
+#final-boxes .final-box-grid{position:absolute;inset:15% 20% 23% 13%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px 8px;z-index:1}
+.final-family-box{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.final-family-box .box-photo{width:100%;aspect-ratio:3/2;max-height:100%}
+.final-family-box .box-photo>img{display:block;width:100%;height:100%;object-fit:contain}
+.final-compartment{position:absolute;top:23%;width:32%;height:47%;border-radius:2px;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);box-shadow:inset 0 1px 2px #0003}
+.final-compartment.first{left:15%}.final-compartment.second{left:53%}
+.final-compartment.boy{background:#8cc9ef}.final-compartment.girl{background:#f4acc7}
+.excluded-family .box-photo{filter:saturate(100%);opacity:0.5}

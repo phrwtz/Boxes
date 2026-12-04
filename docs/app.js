@@ -41,7 +41,8 @@ function showScreen(state) {
   if (copy) copy.style.transform = '';
   document.querySelector('#lesson-text').classList.remove('all-combinations-response');
   const results = state.screen === 'boxes';
-  const review = state.screen === 'review' || state.screen === 'family-explanation';
+  const finalExplanation = state.screen === 'probability-explanation';
+  const review = state.screen === 'review' || state.screen === 'family-explanation' || finalExplanation;
   const explanation = state.screen === 'family-explanation';
   for (const name of Object.keys(answers)) delete answers[name];
   for (const form of forms) {
@@ -58,8 +59,16 @@ function showScreen(state) {
   document.querySelector('#experiment').classList.toggle('review-screen', state.screen === 'review');
   if (state.screen !== 'review') document.querySelector('#continue').textContent = 'Continue';
   document.querySelector('#results').hidden = !results;
-  document.querySelector('#experiment .questions').hidden = explanation;
+  document.querySelector('#experiment .questions').hidden = explanation || finalExplanation;
   document.querySelector('#family-summary').hidden = !explanation;
+  document.querySelector('#probability-summary').hidden = !finalExplanation;
+  document.querySelector('#final-boxes').hidden = !finalExplanation;
+  document.querySelector('#experiment > .graphics:not(#final-boxes)').hidden = finalExplanation;
+  if (finalExplanation) {
+    renderFinalBoxes();
+    fitFamilyExplanation();
+    document.querySelector('#probability-summary p').focus();
+  }
   if (state.screen === 'review' && Object.keys(state.reviewAnswers || {}).length === 2) scheduleFamilyExplanation(state);
   if (explanation) {
     fitFamilyExplanation();
@@ -81,7 +90,7 @@ function showScreen(state) {
 const restoredScreen = history.state?.bayesianBoxes ? history.state : {bayesianBoxes: true, screen: 'questions', answers: {}};
 // Loading the opening screen starts a fresh set of predictions, even if the
 // browser restored checked inputs or an old history entry from a prior session.
-const initialScreen = restoredScreen.screen === 'questions' ? {...restoredScreen,answers:{}} : restoredScreen;
+const initialScreen = restoredScreen.screen === 'questions' ? {...restoredScreen,answers:{},birthAnnouncements:true} : {...restoredScreen,birthAnnouncements:true};
 function resetOpeningAnswers() {
   if (history.state?.screen !== 'questions') return;
   for (const name of Object.keys(answers)) delete answers[name];
@@ -127,7 +136,7 @@ for (const form of forms) {
     if (Object.keys(answers).length === 2) {
       const snapshot = structuredClone(answers);
       history.replaceState({bayesianBoxes: true, screen: 'questions', answers: snapshot}, '');
-      history.pushState({bayesianBoxes: true, screen: 'boxes', answers: snapshot}, '', '#boxes');
+      history.pushState({bayesianBoxes: true, screen: 'boxes', answers: snapshot, birthAnnouncements:true}, '', '#boxes');
       showScreen(history.state);
       window.dispatchEvent(new CustomEvent('predictions-submitted', {detail: structuredClone(answers)}));
     }
@@ -137,11 +146,6 @@ for (const form of forms) {
 // One shuffled assignment per run; each ace color gets one of each two color.
 const graphics = document.querySelector('.boxes-graphics');
 const introduction = document.querySelector('#lesson-text').innerHTML;
-const instructions = [
-  '',
-  "We’re going to fill each box with an ace and a two. Half the boxes will have the ace of spades and half will have the ace of hearts. Hit Continue to watch this happen.",
-  "Now we'll add the twos. One of the boxes with the ace of spades will get the two of spades, the other will get the two of hearts. Same with the boxes that have the ace of hearts."
-];
 let animationRevision = 0;
 function shuffle(items) {
   for (let i = items.length - 1; i > 0; i--) {
@@ -158,63 +162,198 @@ function newDeal() {
 }
 function makeCard(rank, suit) {
   const card = document.createElement('div');
-  const symbol = suit === 'hearts' ? '♥' : '♠';
-  card.className = `playing-card ${rank === 'A' ? 'ace-card' : 'two-card'} ${suit}`;
+  card.className = `playing-card compartment-color ${rank === 'A' ? 'ace-card' : 'two-card'} ${suit}`;
   card.setAttribute('role', 'img');
-  card.setAttribute('aria-label', `${rank === 'A' ? 'Ace' : 'Two'} of ${suit}`);
-  card.innerHTML = `<span class="card-corner">${rank}<br>${symbol}</span><span class="card-pips">${rank === 'A' ? symbol : `${symbol}<br>${symbol}`}</span><span class="card-corner bottom">${rank}<br>${symbol}</span>`;
+  card.setAttribute('aria-label', `${rank === 'A' ? 'First' : 'Second'} child: ${suit === 'hearts' ? 'girl, pink' : 'boy, blue'}`);
   return card;
+}
+function childGender(suit) { return suit === 'hearts' ? 'girl' : 'boy'; }
+function clueChild(color) { return color === 'red' ? 'daughter' : 'son'; }
+function familyDescription(option) {
+  return `a ${childGender(option.ace)} first and a ${childGender(option.two)} second`;
+}
+function renderBirthIntroduction(state, summaryText, animateReveal) {
+  const revision = animationRevision;
+  const revealed = state.phase === 1;
+  document.querySelector('#box-answer-controls')?.remove();
+  const text = document.querySelector('#lesson-text');
+  summaryText = summaryText || document.querySelector('#answer-summary')?.textContent || '';
+  text.innerHTML = introduction;
+  document.querySelector('#answer-summary').textContent = summaryText;
+  if (revealed) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = "This is what the cards look like. Aren't they cute?";
+    text.append(paragraph);
+  }
+  const button = document.querySelector('#continue');
+  button.hidden = false;
+  button.disabled = revealed && animateReveal;
+  graphics.classList.remove('hundred-boxes', 'single-box');
+  graphics.classList.add('birth-introduction');
+  graphics.setAttribute('aria-label', revealed ? 'Boy and girl birth announcement cards side by side above one empty box with two compartments' : 'One empty box with two compartments');
+  graphics.innerHTML = '<div class="announcement-pair"' + (revealed ? '' : ' hidden') + '><div class="birth-card boy-announcement" role="img" aria-label="It’s a boy! Birth announcement with a baby on a light blue background"></div><div class="birth-card girl-announcement" role="img" aria-label="It’s a girl! Birth announcement with a baby on a light pink background"></div></div><div class="empty-box"><div class="box-photo"><img src="jewelry-box-light.png" alt="Open box with a left and a right compartment" draggable="false"></div></div>';
+  if (revealed && animateReveal) {
+    const pair = graphics.querySelector('.announcement-pair');
+    const fade = pair.animate([{opacity:0}, {opacity:1}], {duration:500, easing:'ease-in-out', fill:'both'});
+    fade.finished.catch(() => {}).then(() => {
+      if (revision === animationRevision) button.disabled = false;
+    });
+  }
+}
+const familyBirthCombinations = [
+  ['girl', 'girl'], ['girl', 'boy'], ['boy', 'girl'], ['boy', 'boy']
+];
+async function renderFamilyBirthCombinations(state) {
+  const revision = animationRevision;
+  const active = () => revision === animationRevision;
+  document.querySelector('#box-answer-controls')?.remove();
+  const text = document.querySelector('#lesson-text');
+  const intro = document.createElement('p');
+  intro.textContent = 'Excluding twins, when a woman has two children there are four ways that can happen.';
+  text.replaceChildren(intro);
+  const button = document.querySelector('#continue');
+  button.hidden = true;
+  button.disabled = true;
+  graphics.classList.remove('hundred-boxes', 'single-box');
+  graphics.classList.add('birth-combinations');
+  graphics.setAttribute('aria-label', 'Four boxes in a 2 by 2 array, showing the four possible birth orders');
+  graphics.innerHTML = Array.from({length:4}, () => '<div class="empty-box"><div class="box-photo"><img src="jewelry-box-light.png" alt="Open box with two birth announcement compartments" draggable="false"></div></div>').join('');
+  const boxes = [...graphics.querySelectorAll('.box-photo')];
+  const restored = !!state.familyBirthsComplete;
+  if (!restored) await new Promise(resolve => setTimeout(resolve, 3000));
+  if (!active()) return;
+  for (const [index, children] of familyBirthCombinations.entries()) {
+    if (!restored && index > 0) await new Promise(resolve => setTimeout(resolve, 2000));
+    if (!active()) return;
+    const paragraph = document.createElement('p');
+    text.append(paragraph);
+    for (const [birth, gender] of children.entries()) {
+      if (!restored && birth > 0) await new Promise(resolve => setTimeout(resolve, 1000));
+      if (!active()) return;
+      paragraph.textContent += birth === 0
+        ? `${index === 0 ? 'The' : 'the'} first child is a ${gender}`
+        : ` and the second child is a ${gender}${index < familyBirthCombinations.length - 1 ? ' OR' : '.'}`;
+      const card = document.createElement('div');
+      card.className = `birth-card ${gender}-announcement compartment-announcement ${birth === 0 ? 'first-birth' : 'second-birth'}`;
+      card.setAttribute('role', 'img');
+      card.setAttribute('aria-label', `${birth === 0 ? 'First' : 'Second'} child: It’s a ${gender}!`);
+      boxes[index].append(card);
+      if (!restored) {
+        const frame = graphics.getBoundingClientRect();
+        const scale = frame.width / graphics.offsetWidth;
+        const target = card.getBoundingClientRect();
+        const dx = (frame.left + frame.width / 2 - target.left - target.width / 2) / scale;
+        const dy = (frame.top + frame.height / 2 - target.top - target.height / 2) / scale;
+        card.classList.add('birth-flying');
+        const flight = card.animate([
+          {transform:`translate(${dx}px, ${dy}px)`, opacity:1},
+          {transform:'translate(0, 0)', opacity:1}
+        ], {duration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1000, easing:'ease-in-out'});
+        await flight.finished.catch(() => {});
+        card.classList.remove('birth-flying');
+      }
+    }
+  }
+  if (!active()) return;
+  const reminder = document.createElement('p');
+  reminder.textContent = "The first baby's card goes on the left and the second baby's goes on the right. so the left card belongs to the oldest and the right card belongs to the youngest.";
+  text.append(reminder);
+  if (!restored) history.replaceState({...history.state, familyBirthsComplete:true}, '');
+  button.hidden = false;
+  button.disabled = false;
+}
+async function renderHundredBirths(state) {
+  const revision = animationRevision;
+  const active = () => revision === animationRevision;
+  const pause = async ms => {
+    await new Promise(resolve => setTimeout(resolve, ms));
+    return active();
+  };
+  document.querySelector('#box-answer-controls')?.remove();
+  graphics.classList.remove('single-box');
+  graphics.classList.add('hundred-boxes', 'hundred-births');
+  graphics.setAttribute('aria-label', 'Birth announcement boxes for 100 women, arranged in a 10 by 10 array');
+  graphics.innerHTML = Array.from({length:100}, () => '<div class="empty-box"><div class="box-photo"><img src="jewelry-box-light.png" alt="Open birth announcement box" draggable="false"></div></div>').join('');
+  const boxes = [...graphics.querySelectorAll('.box-photo')];
+  const text = document.querySelector('#lesson-text');
+  const intro = document.createElement('p');
+  intro.textContent = 'Here are the birth announcement boxes for 100 women.';
+  text.replaceChildren(intro);
+  const button = document.querySelector('#continue');
+  button.hidden = true;
+  button.disabled = true;
+  const restored = !!state.complete;
+  async function fill(rank, suit) {
+    const flights = [];
+    const gender = suit === 'hearts' ? 'girl' : 'boy';
+    const frame = graphics.getBoundingClientRect();
+    const scale = frame.width / graphics.offsetWidth;
+    for (const [index, box] of boxes.entries()) {
+      if (state.hundredDeal[index][rank] !== suit) continue;
+      const card = document.createElement('div');
+      card.className = `birth-card ${gender}-announcement compartment-announcement ${rank === 'ace' ? 'first-birth' : 'second-birth'}`;
+      card.setAttribute('role', 'img');
+      card.setAttribute('aria-label', `${rank === 'ace' ? 'First' : 'Second'} child: It’s a ${gender}!`);
+      box.append(card);
+      const colorCompartment = () => {
+        if (!active()) return;
+        card.classList.add('birth-compartment-color');
+        card.setAttribute('aria-label', `${gender === 'girl' ? 'Girl' : 'Boy'}, ${rank === 'ace' ? 'first' : 'second'} child: ${gender === 'girl' ? 'pink' : 'blue'} compartment`);
+      };
+      if (restored) colorCompartment();
+      if (!restored) {
+        const target = card.getBoundingClientRect();
+        const dx = (frame.left + frame.width / 2 - target.left - target.width / 2) / scale;
+        const dy = (frame.top + frame.height / 2 - target.top - target.height / 2) / scale;
+        card.classList.add('birth-flying');
+        flights.push(card.animate([
+          {transform:`translate(${dx}px, ${dy}px)`}, {transform:'translate(0, 0)'}
+        ], {duration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1000, easing:'ease-in-out'}).finished.catch(() => {}).then(() => {
+          card.classList.remove('birth-flying');
+          colorCompartment();
+        }));
+      }
+    }
+    await Promise.all(flights);
+    return active();
+  }
+  if (!restored && !await pause(1000)) return;
+  const first = document.createElement('p');
+  first.textContent = 'Half of them had a daughter first'; text.append(first);
+  if (!restored && !await pause(1000)) return;
+  if (!await fill('ace', 'hearts')) return;
+  if (!restored && !await pause(1000)) return;
+  first.textContent += '; the other half had a son first.';
+  if (!restored && !await pause(1000)) return;
+  if (!await fill('ace', 'spades')) return;
+  if (!restored && !await pause(1000)) return;
+  const second = document.createElement('p');
+  second.textContent = 'Half had a daughter second'; text.append(second);
+  if (!restored && !await pause(1000)) return;
+  if (!await fill('two', 'hearts')) return;
+  second.textContent += '; the other half had a son second.';
+  if (!restored && !await pause(1000)) return;
+  if (!await fill('two', 'spades')) return;
+  const possibilities = document.createElement('p');
+  possibilities.textContent = 'Now all the possibilities are represented equally. 25 boxes belong to women who had a girl first and then another girl; 25 are for girl first, boy second; 25 are for boy first, girl second; and 25 are for boy first, boy second.';
+  text.append(possibilities);
+  graphics.setAttribute('aria-label', '100 boxes with blue compartments for boys and pink compartments for girls; first child on the left, second child on the right');
+  if (!restored) history.replaceState({...history.state, phase:5, batch:4, complete:true, birthAnnouncements:true}, '', '#hundred-complete');
+  button.hidden = false;
+  button.disabled = false;
 }
 function renderLesson(state, animateRank, summaryText) {
   const revision = ++animationRevision;
   const phase = state.phase || 0;
+  graphics.classList.remove('birth-introduction', 'birth-combinations', 'hundred-births');
+  if (phase <= 1) return renderBirthIntroduction(state, summaryText, !!animateRank);
+  if (phase === 2 || phase === 3) return renderFamilyBirthCombinations({...state,phase:2});
+  if (phase === 4 || (phase === 5 && state.birthAnnouncements)) return renderHundredBirths(state);
   if (phase >= 4) return renderHundred(state);
-  graphics.classList.remove('hundred-boxes', 'single-box');
-  document.querySelector('#box-answer-controls')?.remove();
-  const text = document.querySelector('#lesson-text');
-  if (!phase) {
-    summaryText = summaryText || document.querySelector('#answer-summary')?.textContent || '';
-    text.innerHTML = introduction;
-    document.querySelector('#answer-summary').textContent = summaryText;
-  } else {
-    const paragraph = document.createElement('p');
-    paragraph.textContent = instructions[Math.min(phase, 2)];
-    text.replaceChildren(paragraph);
-  }
-  const button = document.querySelector('#continue');
-  button.hidden = false;
-  button.disabled = !!animateRank;
-  graphics.setAttribute('aria-label', phase >= 3 ? 'Four boxes with all four combinations of spade and heart aces and twos' : phase >= 2 ? 'Four boxes, two with an ace of spades and two with an ace of hearts' : 'Four identical empty boxes with two card compartments');
-  graphics.innerHTML = Array.from({length:4}, () => '<div class="empty-box"><div class="box-photo"><img src="jewelry-box-light.png" alt="Open light maple jewelry box with green billiard-cloth card recesses" draggable="false"></div></div>').join('');
-  const flights = [];
-  if (phase >= 2) {
-    const frame = graphics.getBoundingClientRect();
-    const scale = frame.width / graphics.offsetWidth;
-    [...graphics.querySelectorAll('.box-photo')].forEach((box, index) => {
-      for (const rank of phase >= 3 ? ['A', '2'] : ['A']) {
-        const card = makeCard(rank, state.deal[index][rank === 'A' ? 'ace' : 'two']);
-        box.append(card);
-        if (rank === animateRank) {
-          const target = card.getBoundingClientRect();
-          const dx = (frame.left + frame.width / 2 - target.left - target.width / 2) / scale;
-          const dy = (frame.top + frame.height / 2 - target.top - target.height / 2) / scale;
-          card.classList.add('flying');
-          const flight = card.animate([
-            {transform: `translate(${dx}px, ${dy}px) scale(1.15)`, opacity: 1},
-            {transform: 'translate(0, 0) scale(1)', opacity: 1}
-          ], {duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1000, easing: 'ease-in-out'});
-          flights.push(flight.finished.catch(() => {}).then(() => card.classList.remove('flying')));
-        }
-      }
-    });
-  }
-  Promise.all(flights).then(() => {
-    if (revision === animationRevision) button.disabled = false;
-  });
 }
 document.querySelector('#continue').addEventListener('click', () => {
   const state = history.state;
-  if (state.screen !== 'boxes') return;
+  if (state.screen !== 'boxes' || document.querySelector('#continue').disabled) return;
   if (state.phase === 9 && state.probabilityVisible && state.probabilityAnswer) {
     if (state.trial === 'specific-card') startReviewQuestions(state);
     else if (state.probabilitySubmitted) startSpecificCardTrial(state);
@@ -240,24 +379,21 @@ document.querySelector('#continue').addEventListener('click', () => {
     document.querySelector('#lesson-text').focus();
     return;
   }
-  if (state.phase === 6) { closeAndMix(state); return; }
+  if (state.phase === 7 && state.mixed && state.mixedContinue) {
+    history.replaceState({...state, mixedContinue:false}, '', '#mixed-boxes');
+    document.querySelector('#continue').hidden = true;
+    document.querySelector('#continue').disabled = true;
+    enableBoxSelection();
+    return;
+  }
   if ((state.phase || 0) >= 5) return;
-  if (state.phase === 4) { startHundred(state); return; }
-  const phase = (state.phase || 0) + 1;
+  const phase = state.phase === 2 ? 4 : (state.phase || 0) + 1;
   const next = {...state, phase, deal: state.deal || newDeal(), ...(phase === 4 ? {hundredDeal: newHundredDeal(), batch: 0} : {})};
   history.pushState(next, '', `#boxes-${phase}`);
   // Keep the submitted answers available while changing the lesson text.
-  renderLesson(next, phase === 2 ? 'A' : phase === 3 ? '2' : undefined);
+  renderLesson(next, phase === 1 ? 'birth' : phase === 2 ? 'A' : phase === 3 ? '2' : undefined);
   document.querySelector('#lesson-text').focus();
 });
-const hundredIntro = "Here are 100 boxes. We’ll fill half of them with the black ace and the other half with the red ace. Then we’ll fill half the boxes with the black two and the other half with the red two. The aces always go on the left, the twos always go on the right.";
-const hundredComplete = "Now all the combinations are represented. 25 boxes contain a black ace and a black two, 25 contain a black ace and a red two, 25 contain a red ace and a black two, and 25 contain a red ace and a red two. We have filled the boxes so you can see the colors more clearly.";
-const batchLines = [
-  'OK, here goes. First we place the black aces.',
-  'Next we place the red aces.',
-  'Then we add the black twos.',
-  'And then we add the red twos.'
-];
 function newHundredDeal() {
   return shuffle([
     ...Array.from({length: 25}, () => ({ace: 'spades', two: 'spades'})),
@@ -272,24 +408,28 @@ async function renderHundred(state, animateBatch = false) {
   if (state.phase === 9) { renderAnsweredArray(state); return true; }
   const revision = ++animationRevision;
   const batch = state.batch || 0;
+  graphics.classList.add('birth-colors');
   const button = document.querySelector('#continue');
-  button.hidden = (state.phase === 5 && !state.complete) || state.phase === 7;
-  button.disabled = button.hidden;
+  button.hidden = (state.phase === 5 && !state.complete) || (state.phase === 7 && state.trial === 'specific-card');
+  button.disabled = button.hidden || state.phase === 6 || state.phase === 7;
   const text = document.querySelector('#lesson-text');
   text.replaceChildren();
-  const lines = state.trial === 'specific-card' ? ["Let’s try that again, with a subtle difference. First we’ll shuffle the boxes again."] : state.phase >= 6 ? ["Now we’ll close the boxes and mix them up."] : state.complete ? [hundredComplete] : state.phase === 4 ? [hundredIntro] : batchLines.slice(0, batch);
+  const lines = state.trial === 'specific-card' ? ["Let’s try that again, with a subtle difference. This time we’ll tell you about a woman’s first or second child. First we’ll shuffle the boxes again."] : ["Now we’ll close the boxes and mix them up."];
   for (const line of lines) {
     const p = document.createElement('p'); p.textContent = line; text.append(p);
   }
   graphics.classList.remove('single-box');
   graphics.classList.add('hundred-boxes');
-  graphics.setAttribute('aria-label', `100 boxes in a 10 by 10 array. ${batch >= 2 ? 100 : batch === 1 ? 50 : 0} aces and ${batch >= 4 ? 100 : batch === 3 ? 50 : 0} twos.`);
+  graphics.setAttribute('aria-label', `100 birth announcement boxes in a 10 by 10 array. First child on the left, second child on the right.`);
   graphics.innerHTML = Array.from({length:100}, () => '<div class="empty-box"><div class="box-photo"><img src="jewelry-box-light.png" alt="Open green-lined box" draggable="false"></div></div>').join('');
   if (state.closed) {
     graphics.setAttribute('aria-label', '100 identical closed boxes. The cards inside are concealed.');
     for (const box of graphics.querySelectorAll('.box-photo')) box.innerHTML = closedBoxImage;
-    if (state.mixed) enableBoxSelection();
-    else if (state.trial === 'specific-card') resumeSpecificCardMix(state, revision);
+    if (state.mixed) {
+      if (state.mixedContinue) { button.hidden = false; button.disabled = false; }
+      else enableBoxSelection();
+    } else if (state.trial === 'specific-card') resumeSpecificCardMix(state, revision);
+    else mixClosedBoxes(state, revision);
     return revision === animationRevision;
   }
   const frame = graphics.getBoundingClientRect();
@@ -306,7 +446,7 @@ async function renderHundred(state, animateBatch = false) {
       if (state.complete) {
         card.classList.add('compartment-color');
         card.replaceChildren();
-        card.setAttribute('aria-label', `${suit === 'spades' ? 'Black' : 'Red'} ${rank === 'A' ? 'ace compartment on the left' : 'two compartment on the right'}`);
+        card.setAttribute('aria-label', `${suit === 'hearts' ? 'Girl, pink' : 'Boy, blue'} compartment on the ${rank === 'A' ? 'left' : 'right'}`);
       }
       box.append(card);
       if (animateBatch && placedAt === batch) {
@@ -323,22 +463,12 @@ async function renderHundred(state, animateBatch = false) {
     }
   });
   await Promise.all(flights);
-  return revision === animationRevision;
-}
-async function startHundred(state) {
-  let next = {...state, hundredDeal: newHundredDeal(), phase: 5, batch: 1, complete: false};
-  history.pushState(next, '', '#hundred-dealing');
-  for (let batch = 1; batch <= 4; batch++) {
-    next = {...next, batch};
-    history.replaceState(next, '');
-    if (!await renderHundred(next, true)) return;
-    const revision = animationRevision;
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    if (revision !== animationRevision) return;
+  if (state.phase === 6) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    if (revision !== animationRevision) return false;
+    await closeAndMix(state);
   }
-  next = {...next, complete: true};
-  history.replaceState(next, '', '#hundred-complete');
-  await renderHundred(next);
+  return revision === animationRevision;
 }
 const closedBoxImage = '<img src="jewelry-box-closed.png" alt="Closed light maple jewelry box, contents concealed" draggable="false">';
 const motionDuration = ms => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
@@ -402,13 +532,17 @@ async function mixClosedBoxes(state, revision) {
   await animateElements(ordered, [{opacity: .35}, {opacity: 1}], 300);
   if (!active()) return;
   for (const box of ordered) { box.getAnimations().forEach(animation => animation.cancel()); box.style.opacity = ''; }
-  next = {...next, mixed: true, hundredDeal: deal};
+  next = {...next, mixed: true, mixedContinue:state.trial !== 'specific-card', hundredDeal: deal};
   history.replaceState(next, '', state.trial === 'specific-card' ? '#specific-card-boxes' : '#mixed-boxes');
-  enableBoxSelection();
+  if (next.mixedContinue) {
+    const button = document.querySelector('#continue');
+    button.hidden = false;
+    button.disabled = false;
+  } else enableBoxSelection();
 }
 function fitFamilyExplanation() {
-  const panel = document.querySelector('#family-summary');
-  if (!panel || panel.hidden) return;
+  const panel = document.querySelector('#family-summary:not([hidden]), #probability-summary:not([hidden])');
+  if (!panel) return;
   const copy = panel.querySelector('.family-explanation-copy');
   copy.style.transform = '';
   const raw = copy.getBoundingClientRect();
@@ -419,6 +553,32 @@ function fitFamilyExplanation() {
   const top = bounds.top + (bounds.height - raw.height * shrink) / 2;
   copy.style.transform = `translateY(${(top - raw.top) / scale}px) scale(${shrink})`;
 }
+function renderFinalBoxes() {
+  const panel = document.querySelector('#final-boxes');
+  panel.replaceChildren();
+  for (const [person, hint] of [['eleanor', 'any'], ['mary', 'youngest']]) {
+    const scene = document.querySelector(`#experiment > .graphics:not(#final-boxes) .${person}`).cloneNode(true);
+    scene.querySelector('.portrait').removeAttribute('id');
+    const grid = document.createElement('div');
+    grid.className = 'final-box-grid';
+    for (const [first, second] of [['boy','boy'], ['boy','girl'], ['girl','boy'], ['girl','girl']]) {
+      const excluded = hint === 'youngest' ? second !== 'girl' : first === 'boy' && second === 'boy';
+      const box = document.createElement('div');
+      box.className = `final-family-box${excluded ? ' excluded-family' : ''}`;
+      box.setAttribute('role', 'img');
+      box.setAttribute('aria-label', `${first} first, ${second} second${excluded ? ', excluded by this hint' : ', possible'}`);
+      box.innerHTML = `<div class="box-photo"><img src="jewelry-box-light.png" alt="" draggable="false"><div class="final-compartment first ${first}"></div><div class="final-compartment second ${second}"></div></div>`;
+      grid.append(box);
+    }
+    scene.querySelector('blockquote > span').replaceWith(grid);
+    panel.append(scene);
+  }
+}
+document.querySelector('#final-explanation-continue').addEventListener('click', () => {
+  const next = {...history.state, screen:'probability-explanation', finalHint:'any'};
+  history.pushState(next, '', '#why-the-hints-differ');
+  showScreen(next);
+});
 function reviewAnswerFeedback(person, value) {
   const expected = person === 'Eleanor' ? 'quite-likely' : 'about-half';
   return value === expected ? "You're right!" : "That's not right.";
@@ -445,7 +605,7 @@ function startSpecificCardTrial(state) {
   history.pushState(next,'','#specific-card-trial');renderHundred(next);
 }
 async function resumeSpecificCardMix(state, revision) {
-  await new Promise(resolve=>setTimeout(resolve,1500));
+  await new Promise(resolve=>setTimeout(resolve,2000));
   if (revision !== animationRevision) return;
   await mixClosedBoxes(state,revision);
 }
@@ -455,8 +615,14 @@ function randomSpecificCard(contents, random = Math.random) {
 }
 function enableBoxSelection() {
   const prompt = document.createElement('p');
-  prompt.textContent = history.state.trial === 'specific-card' ? "Select a box and we’ll tell you about it." : "Select a box and we’ll tell you a little bit about it.";
-  document.querySelector('#lesson-text').replaceChildren(prompt);
+  prompt.textContent = history.state.trial === 'specific-card' ? "Now select a box and we'll tell you about it." : "Select a box and we’ll tell you a little bit about it.";
+  const text = document.querySelector('#lesson-text');
+  if (history.state.trial === 'specific-card') {
+    text.replaceChildren(prompt);
+    const button = document.querySelector('#continue');
+    button.hidden = true;
+    button.disabled = true;
+  } else text.replaceChildren(prompt);
   [...graphics.querySelectorAll('.empty-box')].forEach((box, index) => {
     box.setAttribute('role', 'button'); box.tabIndex = 0;
     box.setAttribute('aria-label', `Select box ${index + 1}`);
@@ -473,7 +639,7 @@ function selectBox(index, origin) {
   const contents = state.hundredDeal[index];
   const clueColor = contents.ace === contents.two ? (contents.ace === 'hearts' ? 'red' : 'blue') : (Math.random() < .5 ? 'red' : 'blue');
   const specificCard = state.trial === 'specific-card' ? randomSpecificCard(contents) : null;
-  const next = {...state, phase: 8, selectedBox: index, clueColor, boxCombinations: [],specificCard,choiceConfirmed:false,combinationSubmitted:false};
+  const next = {...state, phase: 8,  selectedBox: index, clueColor, boxCombinations: [],specificCard,choiceConfirmed:false,combinationSubmitted:false};
   history.pushState(next, '', '#selected-box');
   renderSelectedBox(next, origin);
 }
@@ -516,7 +682,7 @@ function renderAnsweredArray(state, origin) {
           box.removeAttribute('role');box.removeAttribute('aria-label');box.setAttribute('aria-hidden','true');
         }
       });
-      graphics.setAttribute('aria-label', `${state.hundredDeal.filter(box=>matchesHint(state,box)).length} closed boxes remain, each containing ${hintDescription(state)}.`);
+      graphics.setAttribute('aria-label', `${state.hundredDeal.filter(box=>matchesHint(state,box)).length} closed boxes remain, each representing a woman with ${hintDescription(state)}.`);
     }
     renderOtherCardProbability(state);return;
   }
@@ -525,12 +691,21 @@ function renderAnsweredArray(state, origin) {
   document.querySelector('.lesson-copy').style.transform = '';
   const {hint} = combinationFeedback(state);
   text.classList.toggle('all-combinations-response', includesImpossibleCombination(state) || unselectedPossibleCombinations(state).length > 0);
+  const reminder = document.createElement('p');
+  reminder.textContent = hasSpecificCardHint(state)
+    ? `Reminder: the box you picked shows that the ${state.specificCard.rank === 'ace' ? 'first' : 'second'} child is a ${childGender(state.specificCard.suit)}.`
+    : `Reminder: your box has at least one  baby ${hint === 'red' ? 'girl' : 'boy'} announcement.`;
+  const bold = document.createElement('strong');
+  bold.textContent = reminder.textContent;
+  reminder.replaceChildren(bold);
+  text.append(reminder);
+  const showRemainingText = () => {
+    if (revision !== animationRevision) return;
   if (state.correctSelectionElimination || isPartialPossibleSelection(state)) {
-    const discardedColor = hint === 'black' ? 'red' : 'black';
     const explanation = document.createElement('p');
     explanation.textContent = hasSpecificCardHint(state)
-      ? `You didn’t select the boxes with ${describeCombinations(combinationOptions.filter(option=>!matchesHint(state,option)))}. That's right. Those boxes don't have ${hintDescription(state)} so we’ll get rid of them.`
-      : `You didn’t select the box with a ${discardedColor} ace and a ${discardedColor} two. That's right – those boxes don't have a ${hint} card so your box can't be among them. Let's get rid of them.`;
+      ? `You didn’t select the families with ${describeCombinations(combinationOptions.filter(option=>!matchesHint(state,option)))}. That's right. Those women don't have ${hintDescription(state)}, so we’ll remove their boxes.`
+      : `You didn’t select the boxes with two ${hint === 'red' ? 'boy' : 'girl'} baby announcements. That's right. The women with those boxes don’t have a ${hint === 'red' ? 'daughter' : 'son'}, so let’s remove their boxes.`;
     text.append(explanation);
     if (state.correctSelectionElimination || state.impossibleEliminated) {
       eliminateImpossibleCombination(state,revision);
@@ -539,21 +714,15 @@ function renderAnsweredArray(state, origin) {
       document.querySelector('#continue').hidden = false;
     }
   } else {
-  const reminder = document.createElement('p');
-  const bold = document.createElement('strong');
-  bold.textContent = `Reminder: your box contains ${hintDescription(state)}.`;
-  reminder.append(bold);
-  text.append(reminder);
   const describeSelection = () => {
     if (revision !== animationRevision) return;
     if (history.state?.phase === 9) history.replaceState({...history.state, selectionDescribed: true}, '');
     if (includesImpossibleCombination(state)) {
-      const suit = hint === 'black' ? 'hearts' : 'spades';
       const explanation = document.createElement('p');
       const impossibleSelections = combinationOptions.filter(option=>(state.boxCombinations || []).includes(option.id) && !matchesHint(state,option));
       explanation.textContent = hasSpecificCardHint(state)
-        ? `You said that your box might contain ${describeCombinations(impossibleSelections)}, but ${impossibleSelections.length === 1 ? 'that combination is impossible' : 'those combinations are impossible'} because your box contains ${hintDescription(state)}. So we’re going to eliminate all the boxes that don’t contain ${hintDescription(state)}.`
-        : `You said that your box might contain the ace of ${suit} and the two of ${suit}, but that’s impossible because you know that it contains at least one ${hint} card. So we’re going to eliminate all the boxes with an ace of ${suit} and a two of ${suit}.`;
+        ? `You said that her children might be ${describeCombinations(impossibleSelections)}, but ${impossibleSelections.length === 1 ? 'that combination is impossible' : 'those combinations are impossible'} because she has ${hintDescription(state)}. We’ll remove the boxes for women who don’t have ${hintDescription(state)}.`
+        : `You said that she might have two ${hint === 'red' ? 'boys' : 'girls'}, but that’s impossible because she has ${hintDescription(state)}. We’ll remove the boxes belonging to women with two ${hint === 'red' ? 'boys' : 'girls'}.`;
       explanation.setAttribute('role', 'status');text.append(explanation);
       if (state.impossibleEliminated) eliminateImpossibleCombination(state, revision);
       else document.querySelector('#continue').hidden = false;
@@ -562,9 +731,11 @@ function renderAnsweredArray(state, origin) {
     }
     fitFollowupText();
   };
-  if (state.selectionDescribed) describeSelection();
+  if (hasSpecificCardHint(state) || state.selectionDescribed) describeSelection();
   else setTimeout(describeSelection, 1000);
   }
+  };
+  showRemainingText();
   if (origin) {
     const selected = graphics.querySelector('.selected-box');
     const target = selected.getBoundingClientRect();
@@ -581,18 +752,13 @@ function renderAnsweredArray(state, origin) {
   text.focus();
 }
 function otherCardProbabilityText(state) {
-  const {hint, other} = combinationFeedback(state);
-  if (hasSpecificCardHint(state)) {
-    const groups = expectedCombinations(state).map(option => {
-      const count = state.hundredDeal.filter(box=>box.ace === option.ace && box.two === option.two).length;
-      return `${count} contain the ace of ${option.ace} and the two of ${option.two}`;
-    });
-    return `There are 50 boxes remaining. ${groups.join(', and ')}. Your box contains ${hintDescription(state)}. How likely is it that the other card is ${other}?`;
-  }
-  const combinations = hint === 'black'
-    ? '25 of them contain a black ace and a black two, 25 contain a black ace and a red two, and 25 contain a red ace and a black two.'
-    : '25 of them contain a red ace and a red two, 25 contain a black ace and a red two, and 25 contain a red ace and a black two.';
-  return `There are 75 boxes remaining. ${combinations} Your box contains at least one ${hint} card. How likely is it that the other card is ${other}?`;
+  const {other} = combinationFeedback(state);
+  const groups = expectedCombinations(state).map(option => {
+    const count = state.hundredDeal.filter(box=>box.ace === option.ace && box.two === option.two).length;
+    return `${count} had ${familyDescription(option)}`;
+  });
+  const count = state.hundredDeal.filter(box=>matchesHint(state,box)).length;
+  return `There are ${count} women remaining. ${groups.join('; ')}. The woman whose box you picked has ${hintDescription(state)}. How likely is it that her other child is a ${other === 'red' ? 'girl' : 'boy'}?`;
 }
 function renderOtherCardProbability(state) {
   const specific = hasSpecificCardHint(state);
@@ -609,12 +775,12 @@ function renderOtherCardProbability(state) {
   text.append(paragraph);
   const controls = document.createElement('div');controls.id = 'box-answer-controls';controls.className = 'followup-controls';
   const fieldset = document.createElement('fieldset');fieldset.disabled = submitted;
-  const legend = document.createElement('legend');legend.className = 'sr-only';legend.textContent = 'Likelihood of the other card’s color';fieldset.append(legend);
+  const legend = document.createElement('legend');legend.className = 'sr-only';legend.textContent = 'Likelihood of the other child being a girl or boy';fieldset.append(legend);
   const status = document.createElement('p');status.className = 'answer-feedback';status.setAttribute('role','status');
   let submitButton;
   function showContinue() {
     proceed.hidden = false;proceed.disabled = false;
-    proceed.textContent = specific ? 'What does all this have to do with Mary and Eleanor?' : 'Continue';
+    proceed.textContent = specific ? 'Back to Eleanor and Mary!' : 'Continue';
     document.querySelector('.lesson-copy').append(proceed);
   }
   if (submitted) {
@@ -679,11 +845,11 @@ function describeUnselectedPossibleCombinations(state) {
   if (document.querySelector('#omitted-combinations')) return;
   const {hint} = combinationFeedback(state);
   const description = describeCombinations(missing);
-  const clue = hasSpecificCardHint(state) ? hintDescription(state) : `a ${hint} card`;
+  const clue = hintDescription(state);
   const paragraph = document.createElement('p');paragraph.id = 'omitted-combinations';
   paragraph.textContent = isPartialPossibleSelection(state) && state.impossibleEliminated
-    ? `But you didn’t select all the boxes that contain ${clue}. In particular, you didn’t select ${description}, but those boxes contain ${clue} so we’re going to keep them.`
-    : `You didn’t select ${description}, but those boxes contain ${clue} so we’re going to keep them.`;
+    ? `But you didn’t select all the possible families. You didn’t select ${description}, but those women have ${clue}, so we’ll keep their boxes.`
+    : `You didn’t select ${description}, but those women have ${clue}, so we’ll keep their boxes.`;
   paragraph.setAttribute('role', 'status');
   document.querySelector('#lesson-text').append(paragraph);
   const button = document.querySelector('#continue');
@@ -726,7 +892,7 @@ async function eliminateImpossibleCombination(state, revision) {
     if (revision !== animationRevision) return;
     history.replaceState({...history.state, impossibleEliminated: true}, '');
   }
-  graphics.setAttribute('aria-label', `${boxes.length - excluded.length} closed boxes remain. All contain ${hintDescription(state)}. ${excluded.length} incompatible boxes were eliminated.`);
+  graphics.setAttribute('aria-label', `${boxes.length - excluded.length} closed boxes remain. Each represents a woman with ${hintDescription(state)}. ${excluded.length} incompatible boxes were eliminated.`);
   document.querySelector('#continue').hidden = true;
   describeUnselectedPossibleCombinations(history.state);
 }
@@ -787,10 +953,10 @@ async function filterSubmittedBoxes(state, animate, revision) {
   if (revision === animationRevision) renderCombinationFeedback(state);
 }
 const combinationOptions = [
-  {id:'blue-blue', ace:'spades', two:'spades', label:'Black ace · Black two', cardLabel:'Ace of spades, two of spades'},
-  {id:'blue-red', ace:'spades', two:'hearts', label:'Black ace · Red two', cardLabel:'Ace of spades two of hearts'},
-  {id:'red-blue', ace:'hearts', two:'spades', label:'Red ace · Black two', cardLabel:'Ace of hearts, two of spades'},
-  {id:'red-red', ace:'hearts', two:'hearts', label:'Red ace · Red two', cardLabel:'Ace of hearts, two of hearts'}
+  {id:'blue-blue', ace:'spades', two:'spades', label:'Boy Boy', cardLabel:'Boy Boy'},
+  {id:'blue-red', ace:'spades', two:'hearts', label:'Boy Girl', cardLabel:'Boy Girl'},
+  {id:'red-blue', ace:'hearts', two:'spades', label:'Girl Boy', cardLabel:'Girl Boy'},
+  {id:'red-red', ace:'hearts', two:'hearts', label:'Girl Girl', cardLabel:'Girl Girl'}
 ];
 function renderCombinationQuestion(state, submitted) {
   const contents = state.hundredDeal[state.selectedBox];
@@ -798,21 +964,33 @@ function renderCombinationQuestion(state, submitted) {
   const text = document.querySelector('#lesson-text');
   text.replaceChildren();
   const clue = state.trial === 'specific-card' && state.specificCard
-    ? `That box contains the ${state.specificCard.rank} of ${state.specificCard.suit}.`
-    : `That box contains at least one ${color === 'blue' ? 'black' : color} card, maybe two.`;
-  for (const line of [clue, 'Of the combinations below, which ones are possible for this box? Select all the ones that you think are possible and then click Submit.']) {
+    ? `That woman’s ${state.specificCard.rank === 'ace' ? 'first' : 'second'} child is a ${childGender(state.specificCard.suit)}.`
+    : `The woman who owns that box has at least one ${color === 'red' ? 'daughter' : 'son'}, maybe two.`;
+  for (const line of [clue, 'Of the combinations below, which ones are possible for this woman? Select all the ones that you think are possible and then click Submit.']) {
     const p = document.createElement('p'); p.textContent = line; text.append(p);
   }
   const controls = document.createElement('div'); controls.id = 'box-answer-controls';
   controls.innerHTML = '<fieldset class="combination-options"><legend class="sr-only">Possible card combinations, select all that apply</legend></fieldset><div class="actions"><button type="button" disabled>Submit</button><span role="status"></span></div>';
   const fieldset = controls.querySelector('fieldset');
   const choices = state.boxCombinations || [];
-  for (const option of combinationOptions) {
+  const options = [...combinationOptions].reverse();
+  for (const option of options) {
     const label = document.createElement('label'); label.className = 'combination-choice';
-    const optionLabel = state.trial === 'specific-card' ? option.cardLabel : option.label;
+    const optionLabel = state.birthAnnouncements
+      ? `${option.ace === 'hearts' ? 'Girl' : 'Boy'} ${option.two === 'hearts' ? 'Girl' : 'Boy'}`
+      : state.trial === 'specific-card' ? option.cardLabel : option.label;
     label.innerHTML = `<input type="checkbox" value="${option.id}" aria-label="${optionLabel}" ${choices.includes(option.id) ? 'checked' : ''}><span class="choice-box"><span class="box-photo"><img src="jewelry-box-light.png" alt="" draggable="false"></span><span class="choice-label">${optionLabel}</span></span>`;
     const photo = label.querySelector('.box-photo');
-    for (const [rank,suit] of [['A',option.ace],['2',option.two]]) photo.append(makeCard(rank,suit));
+    if (state.birthAnnouncements) photo.classList.add('birth-colors');
+    for (const [rank,suit] of [['A',option.ace],['2',option.two]]) {
+      const card = makeCard(rank,suit);
+      if (state.birthAnnouncements) {
+        card.classList.add('compartment-color');
+        card.replaceChildren();
+        card.setAttribute('aria-label', `${rank === 'A' ? 'First' : 'Second'} child: ${suit === 'hearts' ? 'girl, pink' : 'boy, blue'}`);
+      }
+      photo.append(card);
+    }
     fieldset.append(label);
   }
   document.querySelector('.lesson-copy').append(controls);
@@ -874,11 +1052,11 @@ function expectedCombinations(state) {
   return combinationOptions.filter(option => matchesHint(state,option));
 }
 function hintDescription(state) {
-  if (hasSpecificCardHint(state)) return `the ${state.specificCard.rank} of ${state.specificCard.suit}`;
-  return `at least one ${combinationFeedback(state).hint} card`;
+  if (hasSpecificCardHint(state)) return `a ${childGender(state.specificCard.suit)} as her ${state.specificCard.rank === 'ace' ? 'first' : 'second'} child`;
+  return `at least one ${clueChild(combinationFeedback(state).hint)}`;
 }
 function describeCombinations(options) {
-  const names = options.map(option=>`the ace of ${option.ace} and the two of ${option.two}`);
+  const names = options.map(familyDescription);
   return names.length <= 2 ? names.join(' or ') : `${names.slice(0,-1).join(', ')}, or ${names.at(-1)}`;
 }
 function combinationFeedback(state) {
@@ -911,10 +1089,10 @@ function assessFollowup(state, key, answer) {
   if (key === 'other-card') {
     if (hasSpecificCardHint(state)) {
       const correct = answer === 'About half';
-      return {correct,message:`${correct ? 'You’re right!' : 'No, that’s not right.'} 25 of the remaining 50 boxes have a red card and a black card. The other 25 have two ${hint} cards. So it’s 1/2 likely that the other card is ${other}.`};
+      return {correct,message:`${correct ? 'You’re right!' : 'No, that’s not right.'} 25 of the remaining 50 women have a girl and a boy. The other 25 have two ${hint === 'red' ? 'girls' : 'boys'}. So it’s 1/2 likely that her other child is a ${other === 'red' ? 'girl' : 'boy'}.`};
     }
     const correct = answer === 'Quite likely';
-    const explanation = `50 of the remaining boxes have a red card and a black card. Only 25 of them have two ${hint} cards. So it’s 2/3 likely that the other card is ${other}.`;
+    const explanation = `50 of the remaining women have a girl and a boy. Only 25 have two ${hint === 'red' ? 'girls' : 'boys'}. So it’s 2/3 likely that her other child is a ${other === 'red' ? 'girl' : 'boy'}.`;
     return {correct, message: `${correct ? 'You’re right!' : 'No, that’s not right.'} ${explanation}`};
   }
   const selected = new Set(state.boxCombinations || []);
@@ -927,11 +1105,11 @@ function assessFollowup(state, key, answer) {
   const expected = key === 'remaining-all' ? matching === boxes.length : matching > 0;
   if ((answer === 'Yes') === expected) return {correct:true,message:"That's right!"};
   if (key === 'remaining-all') return {correct:false,message: expected
-    ? `No, all ${boxes.length} of the boxes you selected contain at least one ${hint} card.`
-    : `No, ${boxes.length - matching} of the boxes you selected don't contain a ${hint} card.`};
+    ? `No, all ${boxes.length} of the women you selected have at least one ${clueChild(hint)}.`
+    : `No, ${boxes.length - matching} of the women you selected don’t have a ${clueChild(hint)}.`};
   return {correct:false,message: matching
-    ? `No, ${matching} of the boxes you discarded contain at least one ${hint} card.`
-    : boxes.length ? `No, ${boxes.length} of the boxes you discarded don't contain a ${hint} card.` : 'No, no boxes were discarded.'};
+    ? `No, ${matching} of the women whose boxes you discarded have at least one ${clueChild(hint)}.`
+    : boxes.length ? `No, ${boxes.length} of the women whose boxes you discarded don’t have a ${clueChild(hint)}.` : 'No, no boxes were discarded.'};
 }
 function renderCombinationFeedback(state) {
   const {hint, other, discarded} = combinationFeedback(state);
@@ -989,38 +1167,38 @@ function renderCombinationFeedback(state) {
     if (!responses['remaining-all'] || !responses['discarded-match']) return;
     if (!assessFollowup(current,'remaining-all',responses['remaining-all']).correct ||
         !assessFollowup(current,'discarded-match',responses['discarded-match']).correct) return;
-    addQuestion(controls,'other-card',`How likely is it that the other card in your box is ${other}?`,['Not likely','About half','Quite likely']);
+    addQuestion(controls,'other-card',`How likely is it that her other child is a ${other === 'red' ? 'girl' : 'boy'}?`,['Not likely','About half','Quite likely']);
   }
 
     const selectedOptions = combinationOptions.filter(option => (state.boxCombinations || []).includes(option.id));
     const groups = selectedOptions.map(option => ({
       count: state.hundredDeal.filter(box => box.ace === option.ace && box.two === option.two).length,
-      description: `a ${option.ace === 'hearts' ? 'red' : 'black'} ace and a ${option.two === 'hearts' ? 'red' : 'black'} two`
+      description: familyDescription(option)
     }));
-    appendParagraph(text, `Remember, your box contains at least one ${hint} card.`);
+    appendParagraph(text, `Remember, that woman has ${hintDescription(state)}.`);
     const total = groups.reduce((sum, group) => sum + group.count, 0);
     let remainingDistribution;
     if (groups.length === 1) {
-      remainingDistribution = `All of them have ${groups[0].description}.`;
+      remainingDistribution = `All of these women had ${groups[0].description}.`;
     } else {
-      const descriptions = groups.map((group, index) => `${group.count}${index === 0 ? ' of them' : ''} have ${group.description}`);
+      const descriptions = groups.map((group, index) => `${group.count}${index === 0 ? ' of them' : ''} had ${group.description}`);
       const last = descriptions.pop();
       remainingDistribution = `${descriptions.join(', ')}, and ${last}.`;
     }
-    addQuestion(controls,'remaining-all',`The boxes you selected remain in the array. There are ${total} of them. ${remainingDistribution} Do all of these boxes contain a ${hint} card?`,['Yes','No']);
+    addQuestion(controls,'remaining-all',`The boxes you selected remain in the array. There are ${total} of them. ${remainingDistribution} Do all of these women have a ${clueChild(hint)}?`,['Yes','No']);
     const discardedGroups = discarded.map(option => ({
       count: state.hundredDeal.filter(box => box.ace === option.ace && box.two === option.two).length,
-      description: `a ${option.ace === 'hearts' ? 'red' : 'black'} ace and a ${option.two === 'hearts' ? 'red' : 'black'} two`
+      description: familyDescription(option)
     }));
     const discardedTotal = discardedGroups.reduce((sum, group) => sum + group.count, 0);
     let distribution = `We discarded ${discardedTotal} boxes that you didn’t select.`;
-    if (discardedGroups.length === 1) distribution += ` All of them have ${discardedGroups[0].description}.`;
+    if (discardedGroups.length === 1) distribution += ` All of these women had ${discardedGroups[0].description}.`;
     else if (discardedGroups.length > 1) {
-      const descriptions = discardedGroups.map(group => `${group.count} have ${group.description}`);
+      const descriptions = discardedGroups.map(group => `${group.count} had ${group.description}`);
       const last = descriptions.pop();
       distribution += ` ${descriptions.join(', ')}, and ${last}.`;
     }
-    addQuestion(controls,'discarded-match',`${distribution} Do any of those discarded boxes contain a ${hint} card?`,['Yes','No']);
+    addQuestion(controls,'discarded-match',`${distribution} Do any of the women whose boxes were discarded have a ${clueChild(hint)}?`,['Yes','No']);
   document.querySelector('.lesson-copy').append(controls);
   maybeAddProbability(state);
   fitFollowupText();

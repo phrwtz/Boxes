@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Two Children · Bayesian Boxes</title>
-  <link rel="stylesheet" href="style.css?v=65">
-  <script src="app.js?v=65" defer></script>
+  <link rel="stylesheet" href="style.css?v=76">
+  <script src="app.js?v=76" defer></script>
 </head>
 <body>
 <div id="viewport-stage">
@@ -32,18 +32,24 @@
       </form>
     </section>
     <section id="family-summary" hidden aria-label="How the four family combinations arise"><div class="family-explanation-copy">
-      <p tabindex="-1">Of all the women in the world who have two children, excluding twins, half had a boy first. The other half had a girl first. Of the women who had a boy first, half had another boy and the other half had a girl. Same for those who had a girl first.</p>
-      <p>Eleanor’s daughter could be her youngest or her oldest; all we know is that she doesn’t have two boys. That leaves three possibilities: girl first, girl second; girl first, boy second; or boy first, girl second. It’s two thirds likely that her other child is a boy.</p>
+      <p tabindex="-1">Eleanor’s daughter could be her youngest or her oldest; all we know is that she doesn’t have two boys. That leaves three possibilities: girl first, girl second; girl first, boy second; or boy first, girl second. It’s two thirds likely that her other child is a boy.</p>
       <p>Mary’s youngest child is a girl. That leaves just two possibilities: girl first, girl second; or boy first, girl second. It’s equally likely that her other child is a boy or a girl.</p>
+      <button id="final-explanation-continue" type="button">Continue</button>
     </div></section>
+    <section id="probability-summary" hidden aria-label="Why the two hints give different probabilities"><div class="family-explanation-copy">
+      <h2>Summary</h2>
+      <p tabindex="-1">Boys and girls are equally likely, and the gender of the first child has no effect on the gender of the second – a woman who has had a boy is just as likely to give birth to a boy as to a girl. This paradox does not contradict either of those facts. But...</p>
+      <p>If you know only that a woman has two children then it is equally likely that she is in one of four categories – boy boy, boy girl, girl boy, and girl girl. If you know that one of those children is a girl, that eliminates the boy boy category, leaving only the other three –  boy girl, girl boy, and girl girl – two of which have a boy as the other child. But if you are told that the youngest child is a girl, there are only two categories left – girl girl and boy girl – and the chance that the other child is a boy goes back to fifty-fifty.</p>
+    </div></section>
+    <section id="final-boxes" class="graphics" hidden aria-label="Eleanor and Mary’s possible family combinations"></section>
     <section class="graphics" aria-label="Eleanor and Mary introduce themselves">
       <figure class="scene eleanor"><blockquote>My name is Eleanor. I have two children. My daughter Cathy is a doctor.</blockquote><div class="portrait" id="eleanor-portrait"></div></figure>
       <figure class="scene mary"><blockquote>My name is Mary. I have two children. Laurie, my youngest, is in middle school.</blockquote><div class="portrait" id="mary-portrait"></div></figure>
     </section>
   </main>
-  <main id="results" class="completion" hidden aria-label="Your predictions and four empty boxes">
-    <section class="prediction-summary"><div class="lesson-copy"><div id="lesson-text" tabindex="-1"><p id="answer-summary"></p><p>Before we check on those answers, here’s another situation that might help you think about Eleanor and Mary and their families.</p><p>Here are four identical boxes, each of which can hold two cards.</p></div><button id="continue" type="button">Continue</button></div></section>
-    <section class="graphics boxes-graphics" aria-label="Four identical open, empty boxes, each with a left compartment for an ace and a right compartment for a two"></section>
+  <main id="results" class="completion" hidden aria-label="Your predictions and the card experiment">
+    <section class="prediction-summary"><div class="lesson-copy"><div id="lesson-text" tabindex="-1"><p id="answer-summary"></p><p>Before we check on those answers, let's think about two-children families in general. The box to the right can hold two cards. We will fill them with birth announcements, the first birth announcement will go in the leftmost compartment and the second will go in the rightmost compartment. Click "Continue" to see the cards.</p></div><button id="continue" type="button">Continue</button></div></section>
+    <section class="graphics boxes-graphics" aria-label="One open, empty box with two birth announcement compartments"></section>
   </main>
   <footer>Start with your intuition. We’ll explore the reasoning together.</footer>
 </div>
