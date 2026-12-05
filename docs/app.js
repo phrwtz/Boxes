@@ -692,7 +692,7 @@ function renderAnsweredArray(state, origin) {
   const {hint} = combinationFeedback(state);
   text.classList.toggle('all-combinations-response', includesImpossibleCombination(state) || unselectedPossibleCombinations(state).length > 0);
   const reminder = document.createElement('p');
-  reminder.textContent = hasSpecificCardHint(state)
+  reminder.textContent = state.correctSelectionElimination ? "That's right" : hasSpecificCardHint(state)
     ? `Reminder: the box you picked shows that the ${state.specificCard.rank === 'ace' ? 'first' : 'second'} child is a ${childGender(state.specificCard.suit)}.`
     : `Reminder: your box has at least one  baby ${hint === 'red' ? 'girl' : 'boy'} announcement.`;
   const bold = document.createElement('strong');
@@ -1000,21 +1000,12 @@ function renderCombinationQuestion(state, submitted) {
   button.disabled = submitted || choices.length === 0;
   if (submitted) {button.textContent = 'Submitted';controls.querySelector('[role="status"]').textContent = 'Answer recorded';}
   function confirmCorrectSelection(current) {
-    fieldset.disabled = true;button.disabled = true;
-    const actions = controls.querySelector('.actions');actions.classList.add('correct-selection-confirmation');
-    controls.querySelector('[role="status"]').textContent = "That's right!";
-    if (controls.querySelector('.correct-selection-continue')) return;
-    const proceed = document.createElement('button');proceed.type = 'button';proceed.textContent = 'Continue';
-    proceed.className = 'correct-selection-continue';
-    proceed.addEventListener('click',()=>{
-      preparePopAudio();
-      const origin = graphics.querySelector('.empty-box').getBoundingClientRect();
-      const next = {...history.state,phase:9,correctSelectionElimination:true,selectionDescribed:true};
-      history.pushState(next,'','#discard-impossible-boxes');renderAnsweredArray(next,origin);
-    });
-    actions.append(proceed);
+    const origin = graphics.querySelector('.empty-box').getBoundingClientRect();
+    const next = {...current,phase:9,correctSelectionElimination:true,selectionDescribed:true};
+    history.replaceState(next,'','#discard-impossible-boxes');
+    renderAnsweredArray(next,origin);
   }
-  if (state.choiceConfirmed) confirmCorrectSelection(state);
+  if (state.choiceConfirmed) {confirmCorrectSelection(state);return;}
 
   controls.addEventListener('change', () => {
     if (fieldset.disabled) return;
